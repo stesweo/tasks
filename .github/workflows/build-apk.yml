@@ -50,7 +50,10 @@ jobs:
 
       - name: Run sync tests
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/json.jar" https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          # Maven Central rate-limits shared runners, so try Google's mirror of it first.
+          JAR=org/json/json/20240303/json-20240303.jar
+          get() { curl -sSfL --retry 4 --retry-delay 10 -o "$RUNNER_TEMP/json.jar" "$1/$JAR"; }
+          get https://maven-central.storage-download.googleapis.com/maven2 || get https://repo1.maven.org/maven2
           mkdir -p "$RUNNER_TEMP/test"
           javac -cp "$RUNNER_TEMP/json.jar" -d "$RUNNER_TEMP/test" app/src/main/java/app/qintasks/{Model,Repo,Api}.java test/SyncTest.java
           java -cp "$RUNNER_TEMP/test:$RUNNER_TEMP/json.jar" app.qintasks.SyncTest
