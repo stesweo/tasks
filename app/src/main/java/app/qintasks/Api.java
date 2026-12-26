@@ -49,7 +49,7 @@ final class Api {
 
     JSONObject tasks(String list, String page) throws IOException, JSONException {
         return http.send("GET", tasks(list)
-                + "?maxResults=100&showCompleted=true&showHidden=true" + token(page), null);
+                + "?maxResults=100&showCompleted=true&showHidden=true&showAssigned=true" + token(page), null);
     }
 
     private static String token(String page) {
@@ -85,6 +85,10 @@ final class Api {
     void moveTask(String list, String id, String parent, String previous)
             throws IOException, JSONException {
         http.send("POST", tasks(list) + "/" + enc(id) + "/move" + query(parent, previous), null);
+    }
+
+    void moveToList(String list, String id, String destination) throws IOException, JSONException {
+        http.send("POST", tasks(list) + "/" + enc(id) + "/move?destinationTasklist=" + enc(destination), null);
     }
 
     void clearCompleted(String list) throws IOException, JSONException {

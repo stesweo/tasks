@@ -21,16 +21,20 @@ It uses the official Google Tasks API and does not need Google Play Services.
 ## Keys
 | Where | Keys |
 |---|---|
-| Tasks | Up/Down: move - Left/Right: switch list - OK: edit - #: done - 0: new - 2/8: reorder - * or Menu: lists |
-| Editor | OK: change - Due: Left/Right by a day, OK picker, 0 clear - Back: save |
+| Tasks | OK: done / not done - *: edit - 0: new - 1: star - Left/Right: switch list - 2/8: reorder (sort by My order) |
+| Menu | OK on the title box, * when not on a task, or the Menu key |
+| Editor | OK: change - Date and Deadline: Left/Right by a day, OK picker, 0 clear - Time: Left/Right 30 min or type 4 digits - Back: save |
+
+Left/Right goes through every list, then **All tasks** and **Starred**.
 
 ## Syncing
 Changes are saved on the phone first and sent right away. Offline ones are sent the next time the
 app is opened (or with "Sync now"). Nothing runs in the background.
 
-## Not included
-The API has no due times, repeating tasks or stars, so neither does this app. There are no
-reminders.
+## Kept on the phone only
+The Tasks API cannot store **time, repeat, star or deadline**, so these stay on this phone and are
+removed when you sign out or uninstall. A repeating task creates its next copy when you tick it off
+here. There are no reminders.
 
 ## Releases
 Every push to `main` runs the sync tests, builds a signed APK and publishes it as a release.

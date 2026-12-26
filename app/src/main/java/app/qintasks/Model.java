@@ -24,12 +24,48 @@ final class Model {
         }
     }
 
+    /** What the Tasks API cannot store; kept on this phone only. */
+    static final class Meta {
+        boolean star;
+        String time = "";     // HH:mm
+        String repeat = "";   // daily, weekly, monthly, yearly
+        String deadline = ""; // yyyy-MM-dd
+
+        boolean empty() {
+            return !star && time.isEmpty() && repeat.isEmpty() && deadline.isEmpty();
+        }
+
+        Meta copy() {
+            Meta m = new Meta();
+            m.star = star;
+            m.time = time;
+            m.repeat = repeat;
+            m.deadline = deadline;
+            return m;
+        }
+
+        JSONObject json() throws JSONException {
+            return new JSONObject().put("star", star).put("time", time).put("repeat", repeat)
+                    .put("deadline", deadline);
+        }
+
+        static Meta from(JSONObject o) {
+            Meta m = new Meta();
+            m.star = o.optBoolean("star");
+            m.time = o.optString("time");
+            m.repeat = o.optString("repeat");
+            m.deadline = o.optString("deadline");
+            return m;
+        }
+    }
+
     static final class Task {
         String id, title = "", notes = "";
         String due = ""; // yyyy-MM-dd or empty; the API has no due time
         String parent = ""; // empty for a top-level task
         String position = "";
         boolean done;
+        String list = ""; // filled in on copies handed to the UI
 
         Task(String id) {
             this.id = id;
@@ -43,6 +79,7 @@ final class Model {
             t.parent = parent;
             t.position = position;
             t.done = done;
+            t.list = list;
             return t;
         }
 

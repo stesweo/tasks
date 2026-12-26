@@ -5,6 +5,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -26,6 +28,7 @@ final class Repo {
     private final List<Model.TaskList> lists = new ArrayList<>();
     private final Map<String, List<Model.Task>> tasks = new LinkedHashMap<>();
     private final List<JSONObject> queue = new ArrayList<>();
+    private final Map<String, Model.Meta> meta = new HashMap<>();
     private final Map<String, String> renamed = new HashMap<>(); // local id -> server id
     private int nextId = 1;
     private boolean sending; // the head of the queue is on the wire
@@ -39,6 +42,7 @@ final class Repo {
             lists.clear();
             tasks.clear();
             queue.clear();
+            meta.clear();
         }
     }
 
@@ -53,8 +57,30 @@ final class Repo {
     /** In display order: each top-level task followed by its subtasks. */
     synchronized List<Model.Task> tasks(String list) {
         List<Model.Task> out = new ArrayList<>();
-        for (Model.Task t : ordered(raw(id(list)))) out.add(t.copy());
+        for (Model.Task t : ordered(raw(id(list)))) {
+            Model.Task copy = t.copy();
+            copy.list = id(list);
+            out.add(copy);
+        }
         return out;
+    }
+
+    /** Every list's tasks, in list order. */
+    synchronized List<Model.Task> all() {
+        List<Model.Task> out = new ArrayList<>();
+        for (Model.TaskList l : lists) out.addAll(tasks(l.id));
+        return out;
+    }
+
+    synchronized Model.Meta meta(String task) {
+        Model.Meta m = meta.get(id(task));
+        return m == null ? new Model.Meta() : m.copy();
+    }
+
+    synchronized void setMeta(String task, Model.Meta m) {
+        if (m.empty()) meta.remove(id(task));
+        else meta.put(id(task), m.copy());
+        persist();
     }
 
     synchronized int pending() {
@@ -107,6 +133,7 @@ final class Repo {
         list = id(list);
         final String gone = list;
         lists.removeIf(l -> l.id.equals(gone));
+        for (Model.Task t : raw(gone)) meta.remove(t.id);
         tasks.remove(list);
         push(op("deleteList", list));
     }
@@ -140,13 +167,81 @@ final class Repo {
     synchronized void setDone(String list, String task, boolean done) {
         list = id(list);
         task = id(task);
-        for (Model.Task t : raw(list)) {
+        List<Model.Task> all = raw(list);
+        Model.Task target = find(all, task);
+        boolean completing = done && target != null && !target.done;
+        for (Model.Task t : all) {
             boolean child = done && t.parent.equals(task);
             if ((t.id.equals(task) || child) && t.done != done) {
                 t.done = done;
                 push(op("patchTask", t.id).put_("list", list).put_("body", status(new Op(), done)));
             }
         }
+        if (completing) repeat(list, target);
+    }
+
+    /** A repeating task that was just ticked off gets its next copy, which takes over the repeat. */
+    private void repeat(String list, Model.Task old) {
+        Model.Meta m = meta(old.id);
+        if (m.repeat.isEmpty()) return;
+        LocalDate today = LocalDate.now();
+        LocalDate from = old.due.isEmpty() ? today : LocalDate.parse(old.due);
+        LocalDate due = next(from, m.repeat, today);
+        Model.Task copy = old.copy();
+        copy.id = "";
+        copy.done = false;
+        copy.due = due.toString();
+        String id = save(list, copy);
+        Model.Meta later = m.copy();
+        if (!m.deadline.isEmpty()) {
+            later.deadline = LocalDate.parse(m.deadline).plusDays(ChronoUnit.DAYS.between(from, due)).toString();
+        }
+        setMeta(id, later);
+        m.repeat = "";
+        setMeta(old.id, m);
+    }
+
+    /** The first date after {@code from} in the series that is not in the past. */
+    static LocalDate next(LocalDate from, String repeat, LocalDate today) {
+        LocalDate d = from;
+        for (int i = 1; i < 5000; i++) {
+            d = repeat.equals("daily") ? from.plusDays(i) : repeat.equals("weekly") ? from.plusWeeks(i)
+                    : repeat.equals("monthly") ? from.plusMonths(i) : from.plusYears(i);
+            if (!d.isBefore(today)) break;
+        }
+        return d;
+    }
+
+    /** Moves a task, with its subtasks, to another list. */
+    synchronized void moveToList(String list, String task, String destination) {
+        list = id(list);
+        task = id(task);
+        destination = id(destination);
+        List<Model.Task> from = raw(list);
+        Model.Task t = find(from, task);
+        if (t == null || list.equals(destination)) return;
+        List<Model.Task> kids = new ArrayList<>();
+        for (Model.Task c : from) if (c.parent.equals(task)) kids.add(c);
+        // Subtasks cross first, so none is left behind, then are put back under their parent.
+        for (Model.Task c : kids) push(op("moveList", c.id).put_("list", list).put_("dest", destination));
+        push(op("moveList", task).put_("list", list).put_("dest", destination));
+        from.remove(t);
+        from.removeAll(kids);
+        t.parent = "";
+        List<Model.Task> to = raw(destination);
+        to.add(0, t);
+        String previous = "";
+        int at = 1;
+        for (Model.Task c : kids) {
+            if (c.done) { // Google cannot nest a completed task
+                c.parent = "";
+            } else {
+                push(op("moveTask", c.id).put_("list", destination).put_("parent", task).put_("previous", previous));
+                previous = c.id;
+            }
+            to.add(at++, c);
+        }
+        persist();
     }
 
     synchronized void delete(String list, String task) {
@@ -159,6 +254,7 @@ final class Repo {
             if (t.parent.equals(gone)) push(op("deleteTask", t.id).put_("list", list));
         }
         push(op("deleteTask", gone).put_("list", list));
+        for (Model.Task t : all) if (t.id.equals(gone) || t.parent.equals(gone)) meta.remove(t.id);
         all.removeIf(t -> t.id.equals(gone) || t.parent.equals(gone));
     }
 
@@ -188,6 +284,7 @@ final class Repo {
 
     synchronized void clearCompleted(String list) {
         list = id(list);
+        for (Model.Task t : raw(list)) if (t.done) meta.remove(t.id);
         raw(list).removeIf(t -> t.done);
         push(op("clearCompleted", list));
     }
@@ -197,6 +294,7 @@ final class Repo {
         lists.clear();
         tasks.clear();
         queue.clear();
+        meta.clear();
         renamed.clear();
         persist();
     }
@@ -288,6 +386,9 @@ final class Repo {
             case "moveTask":
                 api.moveTask(list, id, op.optString("parent"), op.optString("previous"));
                 break;
+            case "moveList":
+                api.moveToList(list, id, op.getString("dest"));
+                break;
             case "clearCompleted":
                 api.clearCompleted(id);
                 break;
@@ -327,6 +428,8 @@ final class Repo {
     /** Swaps a local id for the one Google assigned, everywhere it appears. */
     private void rename(String from, String to) throws JSONException {
         renamed.put(from, to);
+        Model.Meta m = meta.remove(from);
+        if (m != null) meta.put(to, m);
         for (Model.TaskList l : lists) if (l.id.equals(from)) l.id = to;
         List<Model.Task> moved = tasks.remove(from);
         if (moved != null) tasks.put(to, moved);
@@ -337,7 +440,7 @@ final class Repo {
             }
         }
         for (JSONObject op : queue) {
-            for (String key : new String[]{"id", "list", "parent", "previous"}) {
+            for (String key : new String[]{"id", "list", "parent", "previous", "dest"}) {
                 if (from.equals(op.optString(key))) op.put(key, to);
             }
         }
@@ -408,7 +511,9 @@ final class Repo {
                 t.put(e.getKey(), a);
             }
             for (JSONObject x : queue) q.put(x);
-            saver.save(new JSONObject().put("lists", l).put("tasks", t).put("queue", q)
+            JSONObject extra = new JSONObject();
+            for (Map.Entry<String, Model.Meta> e : meta.entrySet()) extra.put(e.getKey(), e.getValue().json());
+            saver.save(new JSONObject().put("lists", l).put("tasks", t).put("queue", q).put("meta", extra)
                     .put("nextId", nextId).toString());
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -428,5 +533,11 @@ final class Repo {
         }
         for (int i = 0; i < q.length(); i++) queue.add(q.getJSONObject(i));
         nextId = o.optInt("nextId", 1);
+        JSONObject extra = o.optJSONObject("meta");
+        if (extra == null) return; // saved by an older version
+        for (Iterator<String> k = extra.keys(); k.hasNext(); ) {
+            String key = k.next();
+            meta.put(key, Model.Meta.from(extra.getJSONObject(key)));
+        }
     }
 }
