@@ -12,11 +12,11 @@ It uses the official Google Tasks API and does not need Google Play Services.
    ("In production"). Left in "Testing", Google signs you out every 7 days. No verification is
    needed for your own use; sign-in shows an "unverified app" warning (Advanced > continue).
 4. Create an OAuth client of type **Android** with package `app.qintasks` and your signing key's
-   SHA-1 (shown in each Actions run summary and on the app's setup screen).
+   SHA-1 (shown in each Actions run summary).
 5. In that client's **Advanced settings**, turn on **Enable custom URI scheme**. Changes can take
    a while to apply.
-6. Add the client ID as a repository **variable** named `GOOGLE_CLIENT_ID` and rebuild (or type
-   it into the app). Then press SIGN IN on the phone.
+6. Add the client ID as a repository **variable** named `GOOGLE_CLIENT_ID` and rebuild.
+   Then press SIGN IN on the phone.
 
 ## Keys
 | Where | Keys |

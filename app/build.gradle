@@ -20,7 +20,7 @@ android {
         versionCode vCode
         versionName vName
         // OAuth client ID from Google Cloud (not a secret). CI takes it from the repo variable
-        // GOOGLE_CLIENT_ID; it can also be typed in on the setup screen.
+        // GOOGLE_CLIENT_ID.
         resValue 'string', 'google_client_id', (System.getenv('GOOGLE_CLIENT_ID') ?: '').trim()
     }
 

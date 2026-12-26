@@ -292,13 +292,7 @@ public class MainActivity extends Activity {
     // ---- setup -----------------------------------------------------------------------------
 
     private View buildSetup(LinearLayout col) {
-        boolean hasId = !auth.clientId().isEmpty();
-        View signIn = action(col, "> SIGN IN", Theme.text, () -> {
-            if (auth.clientId().isEmpty()) {
-                status = "SET A CLIENT ID FIRST";
-                showStatus();
-                return;
-            }
+        return action(col, "> SIGN IN", Theme.text, () -> {
             try {
                 startActivity(auth.signInIntent());
             } catch (ActivityNotFoundException e) {
@@ -306,17 +300,6 @@ public class MainActivity extends Activity {
                 showStatus();
             }
         });
-        View id = action(col, hasId ? "Client ID: set" : "Client ID: none", Theme.text,
-                () -> ask("Client ID", auth.clientId(), 200, s -> {
-                    auth.setClientId(s);
-                    render();
-                }));
-        TextView info = Ui.text(this, "Google Cloud needs:\n\npackage\napp.qintasks\n\nSHA-1\n"
-                + auth.certificate().replaceAll("((?:..:){5})", "$1\n"), 11, Theme.dim);
-        info.setPadding(Theme.dp(4), Theme.dp(10), Theme.dp(4), Theme.dp(10));
-        info.setFocusable(true); // so the D-pad can scroll down to it
-        col.addView(info);
-        return hasId ? signIn : id;
     }
 
     // ---- tasks -----------------------------------------------------------------------------
@@ -589,7 +572,6 @@ public class MainActivity extends Activity {
         if (multi) in.setMaxLines(4);
         in.setInputType(InputType.TYPE_CLASS_TEXT
                 | (multi ? InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                : title.equals("Client ID") ? InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
         in.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
         in.setText(value);

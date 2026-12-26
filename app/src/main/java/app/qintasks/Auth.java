@@ -3,8 +3,6 @@ package app.qintasks;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.util.Base64;
 
@@ -45,30 +43,8 @@ final class Auth {
         return !sp.getString("refresh", "").isEmpty();
     }
 
-    String clientId() {
-        String typed = sp.getString("client_id", "");
-        return typed.isEmpty() ? context.getString(R.string.google_client_id) : typed;
-    }
-
-    void setClientId(String id) {
-        sp.edit().putString("client_id", id.trim()).apply();
-    }
-
-    /** SHA-1 of this build's signing certificate, which the Google Cloud client needs. */
-    String certificate() {
-        try {
-            PackageInfo p = context.getPackageManager().getPackageInfo(
-                    context.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
-            byte[] cert = p.signingInfo.getApkContentsSigners()[0].toByteArray();
-            StringBuilder out = new StringBuilder();
-            for (byte b : MessageDigest.getInstance("SHA-1").digest(cert)) {
-                if (out.length() > 0) out.append(':');
-                out.append(String.format("%02X", b));
-            }
-            return out.toString();
-        } catch (PackageManager.NameNotFoundException | NoSuchAlgorithmException e) {
-            return "unknown";
-        }
+    private String clientId() {
+        return context.getString(R.string.google_client_id);
     }
 
     private static String b64(byte[] b) {
