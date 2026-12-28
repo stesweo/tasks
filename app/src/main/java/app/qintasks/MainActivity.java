@@ -220,7 +220,6 @@ public class MainActivity extends Activity {
         showStatus();
 
         LinearLayout head = Ui.column(this);
-        head.setBackground(Theme.shape(0, Theme.line, 1, 7));
         head.setPadding(Theme.dp(12), Theme.dp(8), Theme.dp(8), Theme.dp(8));
         TextView big = Ui.text(this, "", 21, Theme.text);
         Ui.oneLine(big);
@@ -244,6 +243,8 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(col);
+        scroll.setBackground(Theme.card());
+        scroll.setPadding(Theme.dp(3), 0, Theme.dp(3), Theme.dp(3));
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         String hint;
@@ -265,13 +266,12 @@ public class MainActivity extends Activity {
             hint = "OK: select    Back: tasks";
         } else {
             focus = buildTasks(col, big, small);
-            hint = "OK:done *:edit 0:new 1:star";
+            hint = "OK: done  *: edit  0: new  1: star";
         }
 
         TextView keys = Ui.text(this, hint, 10, Theme.dim);
         keys.setGravity(Gravity.CENTER);
         keys.setPadding(Theme.dp(2), Theme.dp(4), Theme.dp(2), Theme.dp(4));
-        keys.setBackground(Theme.shape(0, Theme.line, 1, 4));
         root.addView(keys, wide());
 
         setContentView(root);
@@ -385,7 +385,7 @@ public class MainActivity extends Activity {
         if (views.isEmpty()) {
             big.setText("TASKS");
             small.setText(syncing ? "LOADING" : "NO LISTS");
-            return action(col, "+ NEW LIST", Theme.text, this::newList);
+            return action(col, "+ New list", Theme.text, this::newList);
         }
         List<Model.Task> tasks = isView() ? repo.all() : repo.tasks(list);
         if (list.equals(STARRED)) tasks.removeIf(t -> !repo.meta(t.id).star);
@@ -393,11 +393,11 @@ public class MainActivity extends Activity {
         List<Model.Task> open = new ArrayList<>(), done = new ArrayList<>();
         for (Model.Task t : tasks) (t.done ? done : open).add(t);
         big.setText(viewTitle());
-        small.setText("< " + (index + 1) + "/" + views.size() + " > // " + open.size() + " OPEN");
+        small.setText("< " + (index + 1) + "/" + views.size() + " >  \u00B7  " + open.size() + " open");
 
         View first = null;
         if (!list.equals(STARRED)) {
-            first = action(col, "+ NEW TASK", Theme.text, () -> edit(null, ""));
+            first = action(col, "+ New task", Theme.text, () -> edit(null, ""));
             first.setTag(NEW);
         }
 
@@ -420,7 +420,7 @@ public class MainActivity extends Activity {
                 String g = d == null ? "NO DATE" : d.isBefore(today) ? "OVERDUE" : relative(d);
                 if (!g.equals(group)) {
                     group = g;
-                    TextView label = Ui.text(this, "// " + g, 11, g.equals("OVERDUE") ? Theme.error
+                    TextView label = Ui.text(this, g, 11, g.equals("OVERDUE") ? Theme.error
                             : g.equals("TODAY") ? Theme.text : Theme.dim);
                     label.setPadding(Theme.dp(4), Theme.dp(9), 0, Theme.dp(1));
                     col.addView(label);
@@ -457,9 +457,14 @@ public class MainActivity extends Activity {
         Model.Meta m = repo.meta(t.id);
         LinearLayout r = Ui.row(this);
         r.setTag(t.id);
-        TextView box = Ui.text(this, t.done ? "[x]" : "[ ]", 14, t.done ? Theme.dim : Theme.text);
-        box.setPadding(sub ? Theme.dp(14) : 0, 0, Theme.dp(8), 0);
-        r.addView(box);
+        TextView box = Ui.text(this, t.done ? "\u2713" : "", 10, Theme.dim);
+        box.setGravity(Gravity.CENTER);
+        box.setContentDescription(t.done ? "Done" : "Not done");
+        box.setBackground(Theme.shape(0, Theme.dim, 1, 3));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Theme.dp(13), Theme.dp(13));
+        bp.leftMargin = sub ? Theme.dp(14) : 0;
+        bp.rightMargin = Theme.dp(9);
+        r.addView(box, bp);
 
         LinearLayout words = Ui.column(this);
         TextView title = Ui.text(this, t.title.isEmpty() ? "(no title)" : t.title, 15,
