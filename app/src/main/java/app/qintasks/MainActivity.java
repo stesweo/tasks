@@ -1,5 +1,8 @@
 package app.qintasks;
 
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
@@ -251,17 +254,17 @@ public class MainActivity extends Activity {
         View focus;
         if (screen == SETUP) {
             big.setText("TASKS");
-            small.setText("LINK // GOOGLE");
+            small.setText("Google");
             focus = buildSetup(col);
             hint = "OK: select";
         } else if (screen == EDIT) {
             big.setText(draft.id.isEmpty() ? (draft.parent.isEmpty() ? "NEW TASK" : "NEW SUBTASK") : "EDIT TASK");
-            small.setText("> INPUT");
+            small.setText("");
             focus = buildEdit(col);
             hint = "Up/Down: row    Back: save";
         } else if (screen == MENU) {
             big.setText("LISTS");
-            small.setText("MENU // " + viewTitle());
+            small.setText(viewTitle());
             focus = buildMenu(col);
             hint = "OK: select    Back: tasks";
         } else {
@@ -313,7 +316,7 @@ public class MainActivity extends Activity {
     // ---- setup -----------------------------------------------------------------------------
 
     private View buildSetup(LinearLayout col) {
-        return action(col, "> SIGN IN", Theme.text, () -> {
+        return action(col, "Sign in", Theme.text, () -> {
             try {
                 startActivity(auth.signInIntent());
             } catch (ActivityNotFoundException e) {
@@ -385,7 +388,7 @@ public class MainActivity extends Activity {
         if (views.isEmpty()) {
             big.setText("TASKS");
             small.setText(syncing ? "LOADING" : "NO LISTS");
-            return action(col, "+ New list", Theme.text, this::newList);
+            return action(col, Icons.PLUS + "  New list", Theme.text, this::newList);
         }
         List<Model.Task> tasks = isView() ? repo.all() : repo.tasks(list);
         if (list.equals(STARRED)) tasks.removeIf(t -> !repo.meta(t.id).star);
@@ -393,11 +396,11 @@ public class MainActivity extends Activity {
         List<Model.Task> open = new ArrayList<>(), done = new ArrayList<>();
         for (Model.Task t : tasks) (t.done ? done : open).add(t);
         big.setText(viewTitle());
-        small.setText("< " + (index + 1) + "/" + views.size() + " >  \u00B7  " + open.size() + " open");
+        small.setText(Icons.of(Icons.LEFT + " " + (index + 1) + "/" + views.size() + " " + Icons.RIGHT + "   " + open.size() + " open"));
 
         View first = null;
         if (!list.equals(STARRED)) {
-            first = action(col, "+ New task", Theme.text, () -> edit(null, ""));
+            first = action(col, Icons.PLUS + "  New task", Theme.text, () -> edit(null, ""));
             first.setTag(NEW);
         }
 
@@ -430,13 +433,13 @@ public class MainActivity extends Activity {
             for (Model.Task c : kids.get(t.id)) addRow(col, c, true, byDate());
         }
         if (open.isEmpty()) {
-            TextView empty = Ui.text(this, done.isEmpty() ? "> NO TASKS_" : "> ALL DONE_", 12, Theme.dim);
+            TextView empty = Ui.text(this, done.isEmpty() ? "No tasks" : "All done", 12, Theme.dim);
             empty.setPadding(Theme.dp(4), Theme.dp(10), 0, Theme.dp(6));
             col.addView(empty);
         }
         if (!done.isEmpty()) {
             boolean expanded = prefs.getBoolean("show_done", false);
-            View toggle = action(col, (expanded ? "v " : "> ") + "COMPLETED (" + done.size() + ")", Theme.dim, () -> {
+            View toggle = action(col, (expanded ? Icons.DOWN : Icons.RIGHT) + "  Completed (" + done.size() + ")", Theme.dim, () -> {
                 prefs.edit().putBoolean("show_done", !expanded).apply();
                 focused = DONE;
                 render();
@@ -453,15 +456,28 @@ public class MainActivity extends Activity {
         return focus != null ? focus : first;
     }
 
+    private Drawable circle(boolean done) {
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setStroke(Math.max(1, Theme.dp(1.5f)), done ? Theme.text : Theme.dim);
+        if (!done) return ring;
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(Theme.text);
+        LayerDrawable both = new LayerDrawable(new Drawable[]{ring, dot});
+        int in = Theme.dp(4);
+        both.setLayerInset(1, in, in, in, in);
+        return both;
+    }
+
     private void addRow(LinearLayout col, Model.Task t, boolean sub, boolean grouped) {
         Model.Meta m = repo.meta(t.id);
         LinearLayout r = Ui.row(this);
         r.setTag(t.id);
-        TextView box = Ui.text(this, t.done ? "\u2713" : "", 10, Theme.dim);
-        box.setGravity(Gravity.CENTER);
+        View box = new View(this);
         box.setContentDescription(t.done ? "Done" : "Not done");
-        box.setBackground(Theme.shape(0, Theme.dim, 1, 3));
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Theme.dp(13), Theme.dp(13));
+        box.setBackground(circle(t.done));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Theme.dp(17), Theme.dp(17));
         bp.leftMargin = sub ? Theme.dp(14) : 0;
         bp.rightMargin = Theme.dp(9);
         r.addView(box, bp);
@@ -493,7 +509,7 @@ public class MainActivity extends Activity {
         if (isView()) small(words, "@ " + listTitle(t.list), Theme.dim);
 
         r.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (m.star) r.addView(Ui.text(this, "\u2605", 16, Theme.text));
+        if (m.star) r.addView(Ui.text(this, Icons.STAR, 16, Theme.text));
         r.setOnClickListener(v -> toggle(t.id));
         col.addView(r, Ui.rowLp());
         shown.put(t.id, t);
@@ -539,9 +555,9 @@ public class MainActivity extends Activity {
         armed = false;
         View first = null;
         for (String view : views()) {
-            String name = view.equals(ALL) ? "All tasks" : view.equals(STARRED) ? "\u2605 Starred" : listTitle(view);
+            String name = view.equals(ALL) ? "All tasks" : view.equals(STARRED) ? Icons.STAR + " Starred" : listTitle(view);
             boolean here = view.equals(repo.id(list));
-            View row = action(col, (here ? "> " : "  ") + name, Theme.text, () -> show(view));
+            View row = action(col, (here ? Icons.CHECK + "  " : "") + name, Theme.text, () -> show(view));
             if (here) first = row;
         }
         View sync = action(col, "Sync now", Theme.text, () -> {
@@ -552,7 +568,7 @@ public class MainActivity extends Activity {
             prefs.edit().putString("sort", byDate() ? "order" : "date").apply();
             open(TASKS);
         });
-        action(col, "+ New list", Theme.text, this::newList);
+        action(col, Icons.PLUS + "  New list", Theme.text, this::newList);
         if (!isView() && !listTitle(list).isEmpty()) {
             action(col, "Rename list", Theme.text, () -> ask("Rename list", listTitle(list), 100, s -> {
                 if (s.isEmpty()) return;
@@ -716,7 +732,7 @@ public class MainActivity extends Activity {
         List<Model.TaskList> lists = repo.lists();
         String[] names = new String[lists.size() + 1];
         for (int i = 0; i < lists.size(); i++) names[i] = lists.get(i).title;
-        names[lists.size()] = "+ New list";
+        names[lists.size()] = Icons.PLUS + "  New list";
         AlertDialog d = new AlertDialog.Builder(this).setTitle("Move to").setItems(names, (x, i) -> {
             if (i < lists.size()) {
                 target = lists.get(i).id;
@@ -808,7 +824,7 @@ public class MainActivity extends Activity {
 
         if (!draft.id.isEmpty()) {
             if (draft.parent.isEmpty()) { // Google allows one level of subtasks
-                action(col, "+ Add subtask", Theme.text, () -> {
+                action(col, Icons.PLUS + "  Add subtask", Theme.text, () -> {
                     String parent = save();
                     edit(null, parent);
                 });
